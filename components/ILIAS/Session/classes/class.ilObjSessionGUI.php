@@ -19,7 +19,8 @@
 declare(strict_types=1);
 
 use ILIAS\User\Profile\PublicProfileGUI;
-
+use ILIAS\Session\Materials\Table\DataRetrieval as MaterialsDataRetrieval;
+use ILIAS\Session\Materials\Table\TableBuilder as MaterialsTableBuilder;
 /**
 *
 * @author Stefan Meyer <smeyer.ilias@gmx.de>
@@ -31,6 +32,8 @@ use ILIAS\User\Profile\PublicProfileGUI;
 *
 * @ingroup components\ILIASSession
 */
+use ILIAS\UI\Component\Input\Container\Filter\Standard as FilterComponent;
+
 class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
 {
     protected \ILIAS\DI\UIServices $ui;
@@ -38,6 +41,7 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
     protected \ILIAS\FileUpload\FileUpload $upload;
     protected ilHelpGUI $help;
     protected \ILIAS\Refinery\Factory $refinery;
+    protected ilUIService $ui_service;
 
     public ilLanguage $lng;
     public ilCtrl $ctrl;
@@ -89,6 +93,7 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
         $this->upload = $DIC->upload();
         $this->help = $DIC->help();
         $this->refinery = $DIC->refinery();
+        $this->ui_service = $DIC->uiService();
 
         $this->type = "sess";
         parent::__construct($a_data, $a_id, $a_call_by_reference, $a_prepare_output);
@@ -260,11 +265,6 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
                 break;
 
             default:
-                if ($cmd == "applyFilter") {
-                    $this->$cmd();
-                } elseif ($cmd == "resetFilter") {
-                    $this->$cmd();
-                }
                 if (!$cmd) {
                     $cmd = "infoScreen";
                 }
@@ -1127,24 +1127,33 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
         $gui->renderToolbarAction();
         $this->ctrl->clearParameterByClass($parent_gui_class, 'ref_id');
 
-        $this->event_items = new ilEventItems($this->object->getId());
+        $data_retrieval = new MaterialsDataRetrieval(
+            $this->ui->factory(),
+            $this->lng,
+            $this->tree,
+            $this->objDefinition,
+            $this->object->getId(),
+            $this->object->getRefId(),
+            $parent_ref_id,
+            $this->getContainerRefId()
+        );
 
-        $tbl = new ilSessionMaterialsTableGUI($this, "materials");
+        $table_builder = new MaterialsTableBuilder(
+            $data_retrieval,
+            $this->lng,
+            $this->ui->factory(),
+            $this->http,
+            $this->ctrl,
+            $this->getContainerRefId(),
+            $this->lng->txt("event_assign_materials_table"),
+            $this->lng->txt('event_assign_materials_info'),
+            $this->ui_service
+        );
 
-        $tbl->setDisableFilterHiding(true);
+        $table = $table_builder->get();
+        $filter = $table_builder->getFilterComponent();
 
-        $tbl->addMultiCommand('saveMaterials', $this->lng->txt('sess_assign'));
-        $tbl->addMultiCommand("removeMaterials", $this->lng->txt("remove"));
-
-        $tbl->setTitle($this->lng->txt("event_assign_materials_table"));
-        $tbl->setDescription($this->lng->txt('event_assign_materials_info'));
-
-        $tbl->setMaterialItems($this->event_items->getItems());
-        $tbl->setContainerRefId($this->getContainerRefId());
-        $data = $tbl->getDataFromDb();
-        $tbl->setMaterials($data);
-
-        $this->tpl->setContent($tbl->getHTML());
+        $this->tpl->setContent($this->ui->renderer()->render([$filter, $table]));
     }
 
     public function getCreatableObjectTypes(): array
@@ -1160,21 +1169,6 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
         return $types;
     }
 
-    public function applyFilter(): void
-    {
-        $tbl = new ilSessionMaterialsTableGUI($this, "materials");
-        $tbl->writeFilterToSession();	// writes filter to session
-        $tbl->resetOffset();		// sets record offest to 0 (first page)
-        $this->ctrl->redirect($this, "materials");
-    }
-
-    public function resetFilter(): void
-    {
-        $tbl = new ilSessionMaterialsTableGUI($this, "materials");
-        $tbl->resetOffset();		// sets record offest to 0 (first page)
-        $tbl->resetFilter();		// clears filter
-        $this->ctrl->redirect($this, "materials");
-    }
 
     public function removeMaterialsObject(): void
     {
@@ -1209,10 +1203,6 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
      */
     public function postUpdateMaterials(): void
     {
-        $tbl = new ilSessionMaterialsTableGUI($this, "materials");
-        $tbl->setOffset(0);
-        $tbl->storeNavParameter();//remove offset and go to page 1
-
         $this->tpl->setOnScreenMessage('success', $this->lng->txt('settings_saved'), true);
         $this->ctrl->redirect($this, 'materials');
     }
