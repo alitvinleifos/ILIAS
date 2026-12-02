@@ -36,6 +36,9 @@ msgstr "Zu Sitzung zulassen"
 msgid "sess_assign"
 msgstr "Zuordnen"
 
+msgid "sess_unassign"
+msgstr "Zuordnung aufheben"
+
 msgid "sess_bt_refuse"
 msgstr "Teilnahme absagen"
 
