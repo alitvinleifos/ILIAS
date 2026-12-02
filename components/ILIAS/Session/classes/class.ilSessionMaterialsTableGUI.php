@@ -213,11 +213,21 @@ class ilSessionMaterialsTableGUI extends ilTable2GUI
             $this->tpl->setVariable("ASSIGNED_IMG_OK", $this->renderer->render($ass_glyph));
         }
 
-        $path = new ilPathGUI();
-        $path->enableDisplayCut(false);
-        $path->enableTextOnly(false);
-        $path->enableHideLeaf(false);
-        $this->tpl->setVariable("COLL_PATH", $path->getPath($this->getContainerRefId(), (int) $a_set['ref_id']));
+        global $DIC;
+        $path = $DIC->repository()->gui()->breadcrumbs()
+                    ->buildBreadcrumbs($this->getContainerRefId(), (int) $a_set['ref_id'])
+            ->withStartIncluded(false)
+            ->withEndIncluded(true)
+                    ->get();
+
+        $this->tpl->setVariable("COLL_PATH", $this->renderer->render($path));
+     //   $this->tpl->setVariable("COLL_PATH", $path);
+
+//        $path = new ilPathGUI();
+//        $path->enableDisplayCut(false);
+//        $path->enableTextOnly(false);
+//        $path->enableHideLeaf(false);
+//        $this->tpl->setVariable("COLL_PATH", $path->getPath($this->getContainerRefId(), (int) $a_set['ref_id']));
     }
 
     /**
