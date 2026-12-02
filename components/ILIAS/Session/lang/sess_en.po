@@ -35,6 +35,9 @@ msgstr "Accept Participation"
 msgid "sess_assign"
 msgstr "Assign"
 
+msgid "sess_unassign"
+msgstr "Unassign"
+
 msgid "sess_bt_refuse"
 msgstr "Cannot Participate"
 

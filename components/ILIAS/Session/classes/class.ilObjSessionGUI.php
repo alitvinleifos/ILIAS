@@ -33,6 +33,8 @@ use ILIAS\Session\Materials\Table\TableBuilder as MaterialsTableBuilder;
 * @ingroup components\ILIASSession
 */
 use ILIAS\UI\Component\Input\Container\Filter\Standard as FilterComponent;
+use ILIAS\UI\URLBuilderToken;
+use ILIAS\UI\URLBuilder;
 
 class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
 {
@@ -42,6 +44,7 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
     protected ilHelpGUI $help;
     protected \ILIAS\Refinery\Factory $refinery;
     protected ilUIService $ui_service;
+    protected \ILIAS\HTTP\GlobalHttpState $http;
 
     public ilLanguage $lng;
     public ilCtrl $ctrl;
@@ -94,6 +97,7 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
         $this->help = $DIC->help();
         $this->refinery = $DIC->refinery();
         $this->ui_service = $DIC->uiService();
+        $this->http = $DIC->http();
 
         $this->type = "sess";
         parent::__construct($a_data, $a_id, $a_call_by_reference, $a_prepare_output);
@@ -150,13 +154,18 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
             );
         }
 
-        if ($this->http->wrapper()->post()->has('items')) {
+        if ($this->http->wrapper()->post()->has('ref_ids')) {
             $this->requested_items = $this->http->wrapper()->post()->retrieve(
-                'items',
+                'ref_ids',
                 $this->refinery->kindlyTo()->listOf(
                     $this->refinery->kindlyTo()->int()
                 )
             );
+        } elseif ($this->http->wrapper()->query()->has('ref_ids')) {
+            $this->requested_items = [$this->http->wrapper()->query()->retrieve(
+                'ref_ids',
+                $this->refinery->kindlyTo()->int()
+            )];
         }
         $this->ui = $DIC->ui();
     }
@@ -1153,7 +1162,76 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
         $table = $table_builder->get();
         $filter = $table_builder->getFilterComponent();
 
-        $this->tpl->setContent($this->ui->renderer()->render([$filter, $table]));
+        $info_box = $this->ui->factory()->messageBox()->info($this->lng->txt('event_assign_materials_info'));
+
+        $this->tpl->setContent($this->ui->renderer()->render([$info_box, $filter, $table]));
+    }
+
+
+    protected function getRefIdsFromQuery(MaterialsDataRetrieval $data_retrieval): array
+    {
+        $parameter_name = 'ref_ids';
+        $wrapper = $this->http->wrapper();
+
+        $raw_ids = null;
+        if ($wrapper->query()->has($parameter_name)) {
+            $raw_ids = $wrapper->query()->retrieve(
+                $parameter_name,
+                $this->refinery->kindlyTo()->listOf($this->refinery->kindlyTo()->string())
+            );
+        }
+
+        if ($raw_ids === ['ALL_OBJECTS']) {
+            return $data_retrieval->getAllIDs();
+        }
+
+        return $raw_ids ?? [];
+    }
+
+    protected function getTableActionFromQuery(): string
+    {
+        $name = 'cmd';
+        $wrapper = $this->http->wrapper()->query();
+
+        if ($wrapper->has($name)) {
+            return (string) $wrapper->retrieve(
+                $name,
+                $this->refinery->kindlyTo()->string()
+            );
+        }
+
+        return '';
+    }
+
+    public function handleTableActionObject(): void
+    {
+        $parent_ref_id = $this->tree->getParentId($this->object->getRefId());
+        $data_retrieval = new MaterialsDataRetrieval(
+            $this->ui->factory(),
+            $this->lng,
+            $this->tree,
+            $this->objDefinition,
+            $this->object->getId(),
+            $this->object->getRefId(),
+            $parent_ref_id,
+            $this->getContainerRefId()
+        );
+        $ids = $this->getRefIdsFromQuery($data_retrieval);
+        $action = $this->getTableActionFromQuery();
+
+        $ref_ids = array_map('intval', $ids);
+
+        switch ($action) {
+            case MaterialsTableBuilder::ACTION_ASSIGN:
+                $this->saveMaterialsObject($ref_ids);
+                break;
+            case MaterialsTableBuilder::ACTION_UNASSIGN:
+                $this->removeMaterialsObject($ref_ids);
+                break;
+            default:
+                $this->materialsObject();
+                break;
+        }
     }
 
     public function getCreatableObjectTypes(): array
@@ -1170,27 +1248,23 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
     }
 
 
-    public function removeMaterialsObject(): void
+    public function removeMaterialsObject(array $ref_ids = []): void
     {
         $this->checkPermission('manage_materials');
-        $items_checked = $this->requested_items;
 
         $this->event_items = new ilEventItems($this->object->getId());
-        $this->event_items->removeItems($items_checked);
+        $this->event_items->removeItems($ref_ids);
 
         $this->postUpdateMaterials();
     }
 
-    public function saveMaterialsObject(): void
+    public function saveMaterialsObject(array $ref_ids = []): void
     {
         $this->checkPermission('manage_materials');
         $this->event_items = new ilEventItems($this->object->getId());
         $db_items = $this->event_items->getItems();
 
-        $list_items_checked = $this->requested_items;
-        $list_items_checked = array_map('intval', $list_items_checked);
-
-        $items_to_save = array_merge($db_items, $list_items_checked);
+        $items_to_save = array_merge($db_items, $ref_ids);
         $items_to_save = array_unique($items_to_save);
 
         $this->event_items->setItems($items_to_save);

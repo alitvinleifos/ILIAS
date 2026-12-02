@@ -9,6 +9,7 @@ use ILIAS\UI\Component\Table\Data as DataTable;
 use ilLanguage;
 use ILIAS\HTTP\Services as HTTP;
 use ILIAS\UI\URLBuilder;
+use ILIAS\UI\URLBuilderToken;
 use ilCtrl;
 use ILIAS\Data\URI;
 use ilUIService;
@@ -16,6 +17,14 @@ use ILIAS\UI\Component\Input\Container\Filter\Standard as FilterComponent;
 
 class TableBuilder
 {
+    public const string COL_TYPE = 'type';
+    public const string COL_TITLE = 'title';
+    public const string COL_PATH = 'path';
+    public const string COL_ACTIVE = 'active';
+
+    public const string ACTION_ASSIGN = 'saveMaterials';
+    public const string ACTION_UNASSIGN = 'removeMaterials';
+
     public function __construct(
         protected DataRetrieval $data_retrieval,
         protected ilLanguage $lng,
@@ -31,52 +40,42 @@ class TableBuilder
 
     public function get(): DataTable
     {
+        [$url_builder, $id_token, $cmd_token] = $this->getTableActionURLBuilder();
+
         $columns = [];
 
-        $columns['type'] = $this->ui_factory->table()->column()->statusIcon(
+        $columns[self::COL_TYPE] = $this->ui_factory->table()->column()->statusIcon(
             $this->lng->txt('type')
         );
 
-        $columns['title'] = $this->ui_factory->table()->column()->text(
+        $columns[self::COL_TITLE] = $this->ui_factory->table()->column()->text(
             $this->lng->txt('title')
         )->withIsSortable(true);
 
-        $columns['description'] = $this->ui_factory->table()->column()->text(
-            $this->lng->txt('description')
-        );
-
-        $columns['path'] = $this->ui_factory->table()->column()->breadcrumb(
+        $columns[self::COL_PATH] = $this->ui_factory->table()->column()->breadcrumb(
             $this->lng->txt('path')
         );
 
         $icon_ok = $this->ui_factory->symbol()->icon()->custom('assets/images/standard/icon_ok.svg', 'ok');
         $icon_not_ok = $this->ui_factory->symbol()->icon()->custom('assets/images/standard/icon_not_ok.svg', 'not ok');
 
-        $columns['active'] = $this->ui_factory->table()->column()->boolean(
+        $columns[self::COL_ACTIVE] = $this->ui_factory->table()->column()->boolean(
             $this->lng->txt('sess_is_assigned'),
             $icon_ok,
             $icon_not_ok
         )->withIsSortable(true);
 
         $actions = [];
-        list($url_builder, $id_token) = $this->getTableActionURLBuilder();
-        list($url_builder, $cmd_token) = $url_builder->acquireParameter(['sess'], 'cmd');
 
-        $actions['assign'] = $this->ui_factory->table()->action()->single(
+        $actions[self::ACTION_ASSIGN] = $this->ui_factory->table()->action()->standard(
             $this->lng->txt('sess_assign'),
-            $url_builder->withParameter($cmd_token, 'saveMaterials'),
+            $url_builder->withParameter($cmd_token, self::ACTION_ASSIGN),
             $id_token
         );
 
-        $actions['unassign'] = $this->ui_factory->table()->action()->single(
+        $actions[self::ACTION_UNASSIGN] = $this->ui_factory->table()->action()->standard(
             $this->lng->txt('sess_unassign'),
-            $url_builder->withParameter($cmd_token, 'removeMaterials'),
-            $id_token
-        );
-
-        $actions['remove'] = $this->ui_factory->table()->action()->single(
-            $this->lng->txt('remove'),
-            $url_builder->withParameter($cmd_token, 'removeMaterials'),
+            $url_builder->withParameter($cmd_token, self::ACTION_UNASSIGN),
             $id_token
         );
 
@@ -113,7 +112,7 @@ class TableBuilder
 
         return $this->ui_service->filter()->standard(
             'sess_materials_filter',
-            $this->ctrl->getLinkTargetByClass('ilobjsessiongui', 'materials'),
+            $this->ctrl->getLinkTargetByClass(\ilObjSessionGUI::class, 'materials'),
             $filter_inputs,
             [false, false, false],
             true,
@@ -121,14 +120,14 @@ class TableBuilder
         );
     }
 
-    public function getTableActionURLBuilder(): array
+    private function getTableActionURLBuilder(): array
     {
         $link = ILIAS_HTTP_PATH . '/' . $this->ctrl->getLinkTargetByClass(
-            'ilobjsessiongui',
-            ''
+            \ilObjSessionGUI::class,
+            'handleTableAction'
         );
         $url_builder = new URLBuilder(new URI($link));
 
-        return $url_builder->acquireParameters(['items'], 'items');
+        return $url_builder->acquireParameters(['sess_mats'], 'ref_ids', 'cmd');
     }
 }

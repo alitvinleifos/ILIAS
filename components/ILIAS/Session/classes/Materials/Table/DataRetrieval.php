@@ -18,6 +18,8 @@ use ilArrayUtil;
 use ilEventItems;
 use ilUtil;
 use ilLink;
+use ILIAS\UI\URLBuilder;
+use ILIAS\UI\URLBuilderToken;
 
 class DataRetrieval implements BaseDataRetrieval
 {
@@ -44,10 +46,10 @@ class DataRetrieval implements BaseDataRetrieval
     ): Generator {
         $data = $this->fetchData($filter_data);
 
-        $order_field = array_keys($order->get())[0] ?? 'active';
+        $order_field = array_keys($order->get())[0] ?? TableBuilder::COL_ACTIVE;
         $order_direction = $order->get()[$order_field] ?? Order::DESC;
 
-        if ($order_field === 'active') {
+        if ($order_field === TableBuilder::COL_ACTIVE) {
             $data = ilArrayUtil::stableSortArray($data, 'title', 'asc');
             $data = ilArrayUtil::stableSortArray($data, $order_field, $order_direction === Order::DESC ? 'desc' : 'asc');
         } else {
@@ -61,11 +63,14 @@ class DataRetrieval implements BaseDataRetrieval
             $type = (string) $datum['type'];
             $is_active = (bool) $datum['active'];
 
-            $datum['type'] = $this->ui_factory->symbol()->icon()->standard(
+            $row_data = [];
+            $row_data[TableBuilder::COL_TYPE] = $this->ui_factory->symbol()->icon()->standard(
                 $type,
                 $this->lng->txt('obj_' . $type),
                 'small'
             );
+
+            $row_data[TableBuilder::COL_TITLE] = (string) $datum['title'];
 
             $crumbs = [];
             $path = $this->tree->getPathFull($ref_id, $this->container_ref_id);
@@ -75,22 +80,33 @@ class DataRetrieval implements BaseDataRetrieval
                     ilLink::_getLink((int) $p['ref_id'], (string) $p['type'])
                 );
             }
-            $datum['path'] = $this->ui_factory->breadcrumbs($crumbs);
+            $row_data[TableBuilder::COL_PATH] = $this->ui_factory->breadcrumbs($crumbs);
 
-            $datum['active'] = $is_active;
+            $row_data[TableBuilder::COL_ACTIVE] = $is_active;
 
-            $row = $row_builder->buildDataRow((string) $ref_id, $datum);
-            $row = $row->withDisabledAction(
-                'assign',
+            $data_row = $row_builder->buildDataRow((string) $ref_id, $row_data);
+
+            $data_row = $data_row->withDisabledAction(
+                TableBuilder::ACTION_ASSIGN,
                 $is_active
             );
-            $row = $row->withDisabledAction(
-                'unassign',
+            $data_row = $data_row->withDisabledAction(
+                TableBuilder::ACTION_UNASSIGN,
                 !$is_active
             );
 
-            yield $row;
+            yield $data_row;
         }
+    }
+
+    public function getAllIDs(mixed $filter_data = null): array
+    {
+        $data = $this->fetchData($filter_data);
+        $ids = [];
+        foreach ($data as $row) {
+            $ids[] = (string) $row['ref_id'];
+        }
+        return $ids;
     }
 
     public function getTotalRowCount(
