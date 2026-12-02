@@ -29,9 +29,9 @@ use ILIAS\UI\Component\Link\Standard as StandardLink;
  */
 interface BuilderInterface
 {
-    public function addLeadingLink(StandardLink $link): self;
+    public function withAddedLeadingLink(StandardLink $link): self;
 
-    public function addTrailingLink(StandardLink $link): self;
+    public function withAddedTrailingLink(StandardLink $link): self;
 
     public function withStartIncluded(bool $included): self;
 

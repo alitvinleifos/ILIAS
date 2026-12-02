@@ -22,8 +22,6 @@ namespace ILIAS\Repository\Breadcrumbs;
 
 use ILIAS\UI\Component\Breadcrumbs\Breadcrumbs;
 use ILIAS\UI\Component\Link\Standard as StandardLink;
-use ILIAS\UI\Factory as UIFactory;
-use ilTree;
 
 class Builder implements BuilderInterface
 {
@@ -36,20 +34,20 @@ class Builder implements BuilderInterface
     public function __construct(
         protected int $start_ref_id,
         protected int $end_ref_id,
-        protected ilTree $tree,
-        protected UIFactory $ui_factory,
-        protected ObjectPropertiesWrapperInterface $wrapper,
+        protected TreeWrapperInterface $tree,
+        protected UIFactoryWrapperInterface $ui_factory,
+        protected ObjectPropertiesWrapperInterface $object_properties_wrapper,
         protected AccessWrapperInterface $access_wrapper
     ) {
     }
-    public function addLeadingLink(StandardLink $link): BuilderInterface
+    public function withAddedLeadingLink(StandardLink $link): BuilderInterface
     {
         $clone = clone $this;
         $clone->lead_crumbs[] = $link;
         return $clone;
     }
 
-    public function addTrailingLink(StandardLink $link): BuilderInterface
+    public function withAddedTrailingLink(StandardLink $link): BuilderInterface
     {
         $clone = clone $this;
         $clone->trail_crumbs[] = $link;
@@ -102,49 +100,37 @@ class Builder implements BuilderInterface
         return implode(' > ', $titles);
     }
 
-    /**
-     * @return \Generator<int, StandardLink>
-     */
     protected function yieldPathElements(): \Generator
     {
         $path = $this->getPathIds();
-        if (count($path) === 0) {
-            return;
-        }
+        $has_gap = !$this->isStartIncluded() && count($path) > 0;
 
-        $needs_gap_indicator = false;
         foreach ($path as $ref_id) {
-            $permissions = $this->access_wrapper->getPermissionResult($ref_id);
-
-            if (!$permissions['is_visible']) {
-                $needs_gap_indicator = true;
+            if (!$this->access_wrapper->isVisible($ref_id)) {
+                $has_gap = true;
                 continue;
             }
 
-            if ($needs_gap_indicator) {
-                yield $this->ui_factory->link()->standard('...', '')->withDisabled(true);
-                $needs_gap_indicator = false;
+            if ($has_gap) {
+                yield $this->ui_factory->standardLink("...", '')->withDisabled(true);
+                $has_gap = false;
             }
 
-            $obj_id = $this->wrapper->lookupObjId($ref_id);
-            $type = $this->wrapper->lookupType($obj_id);
-            $title = $this->wrapper->buildTitle($ref_id, $obj_id, $type);
+            $obj_id = $this->object_properties_wrapper->lookupObjId($ref_id);
+            $type = $this->object_properties_wrapper->lookupType($obj_id);
+            $title = $this->object_properties_wrapper->buildTitle($ref_id, $obj_id, $type);
+            $clickable = $this->access_wrapper->isClickable($ref_id);
 
-            $link = $this->ui_factory->link()->standard(
+            $link = $this->ui_factory->standardLink(
                 $title,
-                $permissions['is_clickable'] ? $this->wrapper->buildLink($ref_id, $type) : ''
+                $clickable ? $this->object_properties_wrapper->buildLink($ref_id, $type) : ''
             );
 
-            if (!$permissions['is_clickable']) {
-                yield $link->withDisabled(true);
-                continue;
-            }
-
-            yield $link;
+            yield $clickable ? $link : $link->withDisabled(true);
         }
 
-        if ($needs_gap_indicator) {
-            yield $this->ui_factory->link()->standard('...', '')->withDisabled(true);
+        if ($has_gap) {
+            yield $this->ui_factory->standardLink("...", '')->withDisabled(true);
         }
     }
 

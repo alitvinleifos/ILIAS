@@ -1,302 +1,268 @@
 <?php
+/**
+ * This file is part of ILIAS, a powerful learning management system
+ * published by ILIAS open source e-Learning e.V.
+ *
+ * ILIAS is licensed with the GPL-3.0,
+ * see https://www.gnu.org/licenses/gpl-3.0.en.html
+ * You should have received a copy of said license along with the
+ * source code, too.
+ *
+ * If this is not the case or you just want to try ILIAS, you'll find
+ * us at:
+ * https://www.ilias.de
+ * https://github.com/ILIAS-eLearning
+ *
+ *********************************************************************/
 
 declare(strict_types=1);
 
 namespace ILIAS\Repository\Breadcrumbs;
 
 use PHPUnit\Framework\TestCase;
-use ILIAS\Repository\InternalDomainService;
-use ILIAS\Repository\InternalGUIService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ILIAS\UI\Component\Link\Standard as StandardLink;
 use ILIAS\UI\Component\Breadcrumbs\Breadcrumbs;
-use ILIAS\UI\Factory as UIFactory;
-use ILIAS\UI\Component\Link\Factory as LinkFactory;
-use ILIAS\DI\UIServices;
 
 class BuilderTest extends TestCase
 {
-    protected function getBuilder(
+    private function getBuilder(
         int $start_ref_id,
         int $end_ref_id,
-        $domain_service,
-        $gui_service,
-        $wrapper
+        TreeWrapperInterface $tree_wrapper,
+        UIFactoryWrapperInterface $ui_factory_wrapper,
+        ObjectPropertiesWrapperInterface $object_properties_wrapper,
+        AccessWrapperInterface $access_wrapper
     ): Builder {
         return new Builder(
             $start_ref_id,
             $end_ref_id,
-            $domain_service,
-            $gui_service,
-            $wrapper
+            $tree_wrapper,
+            $ui_factory_wrapper,
+            $object_properties_wrapper,
+            $access_wrapper
         );
+    }
+
+    private function getStandardLinkStub(string $label = ''): StandardLink
+    {
+        $link = $this->createStub(StandardLink::class);
+        $link->method('getLabel')->willReturn($label);
+        $link->method('withDisabled')->willReturn($link);
+        return $link;
     }
 
     public function testImmutability(): void
     {
-        $domain_service = $this->createMock(InternalDomainService::class);
-        $gui_service = $this->createMock(InternalGUIService::class);
-        $wrapper = $this->createMock(PresentationWrapperInterface::class);
-        $link = $this->createMock(StandardLink::class);
+        // arrange
+        $tree_wrapper = $this->createStub(TreeWrapperInterface::class);
+        $ui_factory_wrapper = $this->createStub(UIFactoryWrapperInterface::class);
+        $object_properties_wrapper = $this->createStub(ObjectPropertiesWrapperInterface::class);
+        $access_wrapper = $this->createStub(AccessWrapperInterface::class);
+        $link = $this->getStandardLinkStub();
 
-        $builder = $this->getBuilder(1, 10, $domain_service, $gui_service, $wrapper);
+        $builder = $this->getBuilder(1, 10, $tree_wrapper, $ui_factory_wrapper, $object_properties_wrapper, $access_wrapper);
 
-        $this->assertNotSame($builder, $builder->withLeadCrumb($link));
-        $this->assertNotSame($builder, $builder->withTrailCrumb($link));
+        // act & assert
+        $this->assertNotSame($builder, $builder->withAddedLeadingLink($link));
+        $this->assertNotSame($builder, $builder->withAddedTrailingLink($link));
         $this->assertNotSame($builder, $builder->withStartIncluded(false));
         $this->assertNotSame($builder, $builder->withEndIncluded(false));
     }
 
-    public function testStartEndInclusion(): void
+    public function testStartInclusion(): void
     {
-        $domain_service = $this->createMock(InternalDomainService::class);
-        $gui_service = $this->createMock(InternalGUIService::class);
-        $wrapper = $this->createMock(PresentationWrapperInterface::class);
+        // arrange
+        $tree_wrapper = $this->createStub(TreeWrapperInterface::class);
+        $ui_factory_wrapper = $this->createStub(UIFactoryWrapperInterface::class);
+        $object_properties_wrapper = $this->createStub(ObjectPropertiesWrapperInterface::class);
+        $access_wrapper = $this->createStub(AccessWrapperInterface::class);
 
-        $tree = $this->createMock(\ilTree::class);
-        $tree->method('getPathId')->willReturn([1, 2, 3, 4, 5]);
-        $domain_service->method('repositoryTree')->willReturn($tree);
+        $builder = $this->getBuilder(1, 10, $tree_wrapper, $ui_factory_wrapper, $object_properties_wrapper, $access_wrapper);
 
-        $builder = $this->getBuilder(1, 5, $domain_service, $gui_service, $wrapper);
-        $reflector = new \ReflectionClass(Builder::class);
-        $method = $reflector->getMethod('getPathIds');
-        $method->setAccessible(true);
-
-        $this->assertEquals([1, 2, 3, 4, 5], $method->invoke($builder));
-
-        $builder2 = $builder->withStartIncluded(false);
-        $this->assertEquals([2, 3, 4, 5], $method->invoke($builder2));
-
-        $builder3 = $builder->withEndIncluded(false);
-        $this->assertEquals([1, 2, 3, 4], $method->invoke($builder3));
-
-        $builder4 = $builder->withStartIncluded(false)->withEndIncluded(false);
-        $this->assertEquals([2, 3, 4], $method->invoke($builder4));
+        // act & assert
+        $this->assertTrue($builder->isStartIncluded());
+        $this->assertFalse($builder->withStartIncluded(false)->isStartIncluded());
+        $this->assertTrue($builder->withStartIncluded(false)->withStartIncluded(true)->isStartIncluded());
     }
 
-    public function testYieldPathElements(): void
+    public function testEndInclusion(): void
     {
-        $domain_service = $this->createMock(InternalDomainService::class);
-        $gui_service = $this->createMock(InternalGUIService::class);
-        $wrapper = $this->createMock(PresentationWrapperInterface::class);
+        // arrange
+        $tree_wrapper = $this->createStub(TreeWrapperInterface::class);
+        $ui_factory_wrapper = $this->createStub(UIFactoryWrapperInterface::class);
+        $object_properties_wrapper = $this->createStub(ObjectPropertiesWrapperInterface::class);
+        $access_wrapper = $this->createStub(AccessWrapperInterface::class);
 
-        $tree = $this->createMock(\ilTree::class);
-        $tree->method('getPathId')->willReturn([1, 2, 3]);
-        $domain_service->method('repositoryTree')->willReturn($tree);
+        $builder = $this->getBuilder(1, 10, $tree_wrapper, $ui_factory_wrapper, $object_properties_wrapper, $access_wrapper);
 
-        $access = $this->createMock(\ilAccessHandler::class);
-        $access->method('checkAccess')->willReturn(true);
-        $domain_service->method('access')->willReturn($access);
-
-        $wrapper->method('lookupObjId')->willReturnCallback(fn($id) => $id + 100);
-        $wrapper->method('lookupType')->willReturn('type');
-        $wrapper->method('buildTitle')->willReturnCallback(fn($id) => "Title $id");
-        $wrapper->method('buildLink')->willReturnCallback(fn($id) => "Link $id");
-
-        $ui_factory = $this->createMock(UIFactory::class);
-        $link_factory = $this->createMock(LinkFactory::class);
-        $ui_factory->method('link')->willReturn($link_factory);
-
-        $ui_services = $this->createMock(UIServices::class);
-        $ui_services->method('factory')->willReturn($ui_factory);
-        $gui_service->method('ui')->willReturn($ui_services);
-
-        $link_mock = $this->createMock(StandardLink::class);
-        $link_factory->method('standard')->willReturn($link_mock);
-        $link_mock->method('withDisabled')->willReturn($link_mock);
-
-        $builder = $this->getBuilder(1, 3, $domain_service, $gui_service, $wrapper);
-
-        $reflector = new \ReflectionClass(Builder::class);
-        $method = $reflector->getMethod('yieldPathElements');
-        $method->setAccessible(true);
-
-        $elements = iterator_to_array($method->invoke($builder));
-        $this->assertCount(3, $elements);
+        // act & assert
+        $this->assertTrue($builder->isEndIncluded());
+        $this->assertFalse($builder->withEndIncluded(false)->isEndIncluded());
+        $this->assertTrue($builder->withEndIncluded(false)->withEndIncluded(true)->isEndIncluded());
     }
 
-    public function testGapHandling(): void
+    #[DataProvider('basicPathProvider')]
+    public function testGetAsStringBasic(array $path, array $visibility, string $expected): void
     {
-        $domain_service = $this->createMock(InternalDomainService::class);
-        $gui_service = $this->createMock(InternalGUIService::class);
-        $wrapper = $this->createMock(PresentationWrapperInterface::class);
+        // arrange
+        $builder = $this->setupBuilderForStringTest($path, $visibility);
 
-        $tree = $this->createMock(\ilTree::class);
-        $tree->method('getPathId')->willReturn([1, 2, 3, 4]);
-        $domain_service->method('repositoryTree')->willReturn($tree);
+        // act
+        $result = $builder->getAsString();
 
-        $access = $this->createMock(\ilAccessHandler::class);
-
-        $access->method('checkAccess')->willReturnCallback(function($op, $p, $id) {
-            if ($op === 'visible') {
-                return in_array($id, [1, 4]);
-            }
-            return true;
-        });
-        $domain_service->method('access')->willReturn($access);
-
-        $wrapper->method('lookupObjId')->willReturn(100);
-        $wrapper->method('lookupType')->willReturn('type');
-        $wrapper->method('buildTitle')->willReturn('Title');
-        $wrapper->method('buildLink')->willReturn('Link');
-
-        $ui_factory = $this->createMock(UIFactory::class);
-        $link_factory = $this->createMock(LinkFactory::class);
-        $ui_factory->method('link')->willReturn($link_factory);
-        $ui_services = $this->createMock(UIServices::class);
-        $ui_services->method('factory')->willReturn($ui_factory);
-        $gui_service->method('ui')->willReturn($ui_services);
-
-        $link_factory->method('standard')->willReturnCallback(function($title, $action) {
-            $link = $this->createMock(StandardLink::class);
-            $link->method('getLabel')->willReturn($title);
-            $link->method('withDisabled')->willReturn($link);
-            return $link;
-        });
-
-        $builder = $this->getBuilder(1, 4, $domain_service, $gui_service, $wrapper);
-
-        $reflector = new \ReflectionClass(Builder::class);
-        $method = $reflector->getMethod('yieldPathElements');
-        $method->setAccessible(true);
-
-        $elements = iterator_to_array($method->invoke($builder));
-
-        // Expected: Title (1), ... (gap for 2,3), Title (4)
-        $this->assertCount(3, $elements);
-        $this->assertEquals('Title', $elements[0]->getLabel());
-        $this->assertEquals('...', $elements[1]->getLabel());
-        $this->assertEquals('Title', $elements[2]->getLabel());
+        // assert
+        $this->assertEquals($expected, $result);
     }
 
-    public function testTrailingGap(): void
+    public static function basicPathProvider(): array
     {
-        $domain_service = $this->createMock(InternalDomainService::class);
-        $gui_service = $this->createMock(InternalGUIService::class);
-        $wrapper = $this->createMock(PresentationWrapperInterface::class);
-
-        $tree = $this->createMock(\ilTree::class);
-        $tree->method('getPathId')->willReturn([1, 2]);
-        $domain_service->method('repositoryTree')->willReturn($tree);
-
-        $access = $this->createMock(\ilAccessHandler::class);
-        // 1: visible, 2: NOT visible
-        $access->method('checkAccess')->willReturnCallback(function($op, $p, $id) {
-            return $id === 1;
-        });
-        $domain_service->method('access')->willReturn($access);
-
-        $wrapper->method('lookupObjId')->willReturn(100);
-        $wrapper->method('lookupType')->willReturn('type');
-        $wrapper->method('buildTitle')->willReturn('Title');
-        $wrapper->method('buildLink')->willReturn('Link');
-
-        $ui_factory = $this->createMock(UIFactory::class);
-        $link_factory = $this->createMock(LinkFactory::class);
-        $ui_factory->method('link')->willReturn($link_factory);
-        $ui_services = $this->createMock(UIServices::class);
-        $ui_services->method('factory')->willReturn($ui_factory);
-        $gui_service->method('ui')->willReturn($ui_services);
-
-        $link_factory->method('standard')->willReturnCallback(function($title, $action) {
-            $link = $this->createMock(StandardLink::class);
-            $link->method('getLabel')->willReturn($title);
-            $link->method('withDisabled')->willReturn($link);
-            return $link;
-        });
-
-        $builder = $this->getBuilder(1, 2, $domain_service, $gui_service, $wrapper);
-
-        $reflector = new \ReflectionClass(Builder::class);
-        $method = $reflector->getMethod('yieldPathElements');
-        $method->setAccessible(true);
-
-        $elements = iterator_to_array($method->invoke($builder));
-
-        // Expected: Title (1), ... (gap for 2)
-        $this->assertCount(2, $elements);
-        $this->assertEquals('Title', $elements[0]->getLabel());
-        $this->assertEquals('...', $elements[1]->getLabel());
+        return [
+            'Basic path two elements' => [[1, 2], [1 => true, 2 => true], 'T1 > T2'],
+            'Three elements' => [[1, 2, 3], [1 => true, 2 => true, 3 => true], 'T1 > T2 > T3'],
+            'Empty path' => [[], [], ''],
+        ];
     }
 
-    public function testGetAsString(): void
+    #[DataProvider('visibilityPathProvider')]
+    public function testGetAsStringVisibility(array $path, array $visibility, string $expected): void
     {
-        $domain_service = $this->createMock(InternalDomainService::class);
-        $gui_service = $this->createMock(InternalGUIService::class);
-        $wrapper = $this->createMock(PresentationWrapperInterface::class);
+        // arrange
+        $builder = $this->setupBuilderForStringTest($path, $visibility);
 
-        $tree = $this->createMock(\ilTree::class);
-        $tree->method('getPathId')->willReturn([1, 2]);
-        $domain_service->method('repositoryTree')->willReturn($tree);
+        // act
+        $result = $builder->getAsString();
 
-        $access = $this->createMock(\ilAccessHandler::class);
-        $access->method('checkAccess')->willReturn(true);
-        $domain_service->method('access')->willReturn($access);
+        // assert
+        $this->assertEquals($expected, $result);
+    }
 
-        $wrapper->method('lookupObjId')->willReturn(100);
-        $wrapper->method('lookupType')->willReturn('type');
-        $wrapper->method('buildTitle')->willReturnCallback(fn($id) => "T$id");
-        $wrapper->method('buildLink')->willReturn('Link');
+    public static function visibilityPathProvider(): array
+    {
+        return [
+            'Gap in middle (4 elements)' => [[1, 2, 3, 4], [1 => true, 2 => false, 3 => false, 4 => true], 'T1 > ... > T4'],
+            'Gap in middle (3 elements)' => [[1, 2, 3], [1 => true, 2 => false, 3 => true], 'T1 > ... > T3'],
+            'Gap at the end' => [[1, 2, 3], [1 => true, 2 => true, 3 => false], 'T1 > T2 > ...'],
+            'Leading gap' => [[1, 2, 3], [1 => false, 2 => true, 3 => true], '... > T2 > T3'],
+            'Multiple gaps' => [[1, 2, 3, 4, 5], [1 => true, 2 => false, 3 => true, 4 => false, 5 => true], 'T1 > ... > T3 > ... > T5'],
+            'Only gap' => [[1], [1 => false], '...'],
+            'Streak gap at the end' => [[1, 2, 3, 4], [1 => true, 2 => true, 3 => false, 4 => false], 'T1 > T2 > ...'],
+            'Completely invisible path' => [[1, 2, 3], [1 => false, 2 => false, 3 => false], '...'],
+        ];
+    }
 
-        $ui_factory = $this->createMock(UIFactory::class);
-        $link_factory = $this->createMock(LinkFactory::class);
-        $ui_factory->method('link')->willReturn($link_factory);
-        $ui_services = $this->createMock(UIServices::class);
-        $ui_services->method('factory')->willReturn($ui_factory);
-        $gui_service->method('ui')->willReturn($ui_services);
+    #[DataProvider('inclusionPathProvider')]
+    public function testGetAsStringInclusion(
+        array $path,
+        array $visibility,
+        string $expected,
+        bool $start_included = true,
+        int $start_id = 1,
+        bool $end_included = true
+    ): void {
+        // arrange
+        $builder = $this->setupBuilderForStringTest($path, $visibility, $start_id);
+        if (!$start_included) {
+            $builder = $builder->withStartIncluded(false);
+        }
+        if (!$end_included) {
+            $builder = $builder->withEndIncluded(false);
+        }
 
-        $link_mock = $this->createMock(StandardLink::class);
-        $link_factory->method('standard')->willReturnCallback(function($title) use ($link_mock) {
-            $link = $this->createMock(StandardLink::class);
-            $link->method('getLabel')->willReturn($title);
-            return $link;
+        // act
+        $result = $builder->getAsString();
+
+        // assert
+        $this->assertEquals($expected, $result);
+    }
+
+    public static function inclusionPathProvider(): array
+    {
+        return [
+            'Leading gap with start excluded' => [[1, 2, 3], [1 => true, 2 => true, 3 => true], '... > T2 > T3', false],
+            'Multiple skipped nodes with gaps' => [[1, 2, 3, 4], [1 => true, 2 => true, 3 => true, 4 => true], '... > T2 > T3 > T4', false],
+            'Start excluded, start visible, end excluded, middle visible' => [[1, 2, 3], [1 => true, 2 => true, 3 => true], '... > T2', false, 1, false],
+        ];
+    }
+
+    private function setupBuilderForStringTest(array $path, array $visibility, int $start_id = 1): Builder
+    {
+        $tree_wrapper = $this->createStub(TreeWrapperInterface::class);
+        $tree_wrapper->method('getPathId')->willReturn($path);
+
+        $access_wrapper = $this->createStub(AccessWrapperInterface::class);
+        $access_wrapper->method('isVisible')->willReturnCallback(function ($id) use ($visibility) {
+            return $visibility[$id] ?? false;
+        });
+        $access_wrapper->method('isClickable')->willReturn(true);
+
+        $object_properties_wrapper = $this->createStub(ObjectPropertiesWrapperInterface::class);
+        $object_properties_wrapper->method('lookupObjId')->willReturn(100);
+        $object_properties_wrapper->method('lookupType')->willReturn('type');
+        $object_properties_wrapper->method('buildTitle')->willReturnCallback(fn($id) => "T$id");
+        $object_properties_wrapper->method('buildLink')->willReturn('link');
+
+        $ui_factory_wrapper = $this->createStub(UIFactoryWrapperInterface::class);
+        $ui_factory_wrapper->method('standardLink')->willReturnCallback(function ($label) {
+            return $this->getStandardLinkStub($label);
         });
 
-        $builder = $this->getBuilder(1, 2, $domain_service, $gui_service, $wrapper);
-
-        $this->assertEquals('T1 > T2', $builder->getAsString());
+        return $this->getBuilder($start_id, 10, $tree_wrapper, $ui_factory_wrapper, $object_properties_wrapper, $access_wrapper);
     }
+
     public function testGet(): void
     {
-        $domain_service = $this->createMock(InternalDomainService::class);
-        $gui_service = $this->createMock(InternalGUIService::class);
-        $wrapper = $this->createMock(PresentationWrapperInterface::class);
+        // arrange
+        $tree_wrapper = $this->createStub(TreeWrapperInterface::class);
+        $tree_wrapper->method('getPathId')->willReturn([1, 2]);
 
-        $tree = $this->createMock(\ilTree::class);
-        $tree->method('getPathId')->willReturn([1]);
-        $domain_service->method('repositoryTree')->willReturn($tree);
+        $access_wrapper = $this->createStub(AccessWrapperInterface::class);
+        $access_wrapper->method('isVisible')->willReturn(true);
+        $access_wrapper->method('isClickable')->willReturnCallback(fn($id) => $id === 1);
 
-        $access = $this->createMock(\ilAccessHandler::class);
-        $access->method('checkAccess')->willReturn(true);
-        $domain_service->method('access')->willReturn($access);
+        $object_properties_wrapper = $this->createStub(ObjectPropertiesWrapperInterface::class);
+        $object_properties_wrapper->method('lookupObjId')->willReturnCallback(fn($id) => $id * 10);
+        $object_properties_wrapper->method('lookupType')->willReturn('type');
+        $object_properties_wrapper->method('buildTitle')->willReturnCallback(fn($id) => "T$id");
+        $object_properties_wrapper->method('buildLink')->willReturnCallback(fn($id) => "link_$id");
 
-        $wrapper->method('lookupObjId')->willReturn(101);
-        $wrapper->method('lookupType')->willReturn('type');
-        $wrapper->method('buildTitle')->willReturn('Title');
-        $wrapper->method('buildLink')->willReturn('Link');
+        $lead_link = $this->getStandardLinkStub('Lead');
+        $trail_link = $this->getStandardLinkStub('Trail');
 
-        $ui_factory = $this->createMock(UIFactory::class);
-        $link_factory = $this->createMock(LinkFactory::class);
-        $ui_factory->method('link')->willReturn($link_factory);
-        $ui_services = $this->createMock(UIServices::class);
-        $ui_services->method('factory')->willReturn($ui_factory);
-        $gui_service->method('ui')->willReturn($ui_services);
+        $crumb1 = $this->createMock(StandardLink::class);
+        $crumb1->method('getLabel')->willReturn('T1');
 
-        $link_mock = $this->createMock(StandardLink::class);
-        $link_factory->method('standard')->willReturn($link_mock);
+        $crumb2 = $this->createMock(StandardLink::class);
+        $crumb2->method('getLabel')->willReturn('T2');
+        $crumb2->expects($this->once())->method('withDisabled')->with(true)->willReturn($crumb2);
 
-        $breadcrumbs_mock = $this->createMock(Breadcrumbs::class);
-        $ui_factory->expects($this->once())
+        $ui_factory_wrapper = $this->createMock(UIFactoryWrapperInterface::class);
+        $ui_factory_wrapper->method('standardLink')->willReturnCallback(function ($label, $action) use ($crumb1, $crumb2) {
+            if ($label === 'T1') {
+                $this->assertEquals('link_1', $action);
+                return $crumb1;
+            }
+            if ($label === 'T2') {
+                $this->assertEquals('', $action);
+                return $crumb2;
+            }
+            return $this->getStandardLinkStub($label);
+        });
+
+        $breadcrumbs = $this->createStub(Breadcrumbs::class);
+        $ui_factory_wrapper->expects($this->once())
             ->method('breadcrumbs')
-            ->with($this->callback(function($crumbs) {
-                return count($crumbs) === 3; // lead + path + trail
-            }))
-            ->willReturn($breadcrumbs_mock);
+            ->with([$lead_link, $crumb1, $crumb2, $trail_link])
+            ->willReturn($breadcrumbs);
 
-        $builder = $this->getBuilder(1, 1, $domain_service, $gui_service, $wrapper)
-            ->withLeadCrumb($link_mock)
-            ->withTrailCrumb($link_mock);
+        $builder = $this->getBuilder(1, 2, $tree_wrapper, $ui_factory_wrapper, $object_properties_wrapper, $access_wrapper)
+            ->withAddedLeadingLink($lead_link)
+            ->withAddedTrailingLink($trail_link);
 
+        // act
         $result = $builder->get();
-        $this->assertSame($breadcrumbs_mock, $result);
+
+        // assert
+        $this->assertSame($breadcrumbs, $result);
     }
 }
