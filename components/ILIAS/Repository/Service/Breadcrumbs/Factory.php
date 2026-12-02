@@ -35,6 +35,8 @@ class Factory implements FactoryInterface
 {
     protected ObjectPropertiesWrapperInterface $presentation;
     protected AccessWrapperInterface $access_wrapper;
+    protected TreeWrapperInterface $tree_wrapper;
+    protected UIFactoryWrapperInterface $ui_factory_wrapper;
 
     public function __construct(
         protected ilTree $tree,
@@ -48,7 +50,17 @@ class Factory implements FactoryInterface
     ) {
     }
 
-    public function objectPropertiesWrapper(): ObjectPropertiesWrapperInterface
+    protected function treeWrapper(): TreeWrapperInterface
+    {
+        return $this->tree_wrapper ??= new TreeWrapper($this->tree);
+    }
+
+    protected function uiFactoryWrapper(): UIFactoryWrapperInterface
+    {
+        return $this->ui_factory_wrapper ??= new UIFactoryWrapper($this->ui_factory);
+    }
+
+    protected function objectPropertiesWrapper(): ObjectPropertiesWrapperInterface
     {
         return $this->presentation ??= new ObjectPropertiesWrapper(
             $this->lng,
@@ -59,7 +71,7 @@ class Factory implements FactoryInterface
         );
     }
 
-    public function accessWrapper(): AccessWrapperInterface
+    protected function accessWrapper(): AccessWrapperInterface
     {
         return $this->access_wrapper ??= new AccessWrapper($this->access);
     }
@@ -69,8 +81,8 @@ class Factory implements FactoryInterface
         return new Builder(
             $start_ref_id,
             $end_ref_id,
-            $this->tree,
-            $this->ui_factory,
+            $this->treeWrapper(),
+            $this->uiFactoryWrapper(),
             $this->objectPropertiesWrapper(),
             $this->accessWrapper()
         );
