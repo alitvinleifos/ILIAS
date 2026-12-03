@@ -35,4 +35,5 @@ interface UIFactoryWrapperInterface
     public function breadcrumbs(array $crumbs): Breadcrumbs;
 
     public function standardLink(string $label, string $action): StandardLink;
+    public function disabledLink(string $label): StandardLink;
 }

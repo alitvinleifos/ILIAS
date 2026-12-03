@@ -43,4 +43,9 @@ class UIFactoryWrapper implements UIFactoryWrapperInterface
     {
         return $this->ui_factory->link()->standard($label, $action);
     }
+
+    public function disabledLink(string $label): StandardLink
+    {
+        return $this->ui_factory->link()->standard($label, '')->withDisabled(true);
+    }
 }
