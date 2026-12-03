@@ -13,23 +13,21 @@ use ILIAS\UI\Factory as UIFactory;
 use ilLanguage;
 use ilTree;
 use ilObjectDefinition;
-use ilObject;
 use ilArrayUtil;
 use ilEventItems;
 use ilUtil;
 use ilLink;
-use ILIAS\UI\URLBuilder;
-use ILIAS\UI\URLBuilderToken;
 
 class DataRetrieval implements BaseDataRetrieval
 {
+    protected array $cached_data;
+
     public function __construct(
         protected UIFactory $ui_factory,
         protected ilLanguage $lng,
         protected ilTree $tree,
         protected ilObjectDefinition $obj_definition,
         protected int $session_obj_id,
-        protected int $session_ref_id,
         protected int $parent_ref_id,
         protected int $container_ref_id
     ) {
@@ -129,45 +127,49 @@ class DataRetrieval implements BaseDataRetrieval
         return $types;
     }
 
-    protected function fetchData(mixed $filter_data): array
+    protected function fetchData(?array $filter_data): array
     {
-        $materials = [];
-        $event_items = new ilEventItems($this->session_obj_id);
-        $assigned_ref_ids = $event_items->getItems();
+        if (!isset($this->cached_data)) {
+            $materials = [];
+            $event_items = new ilEventItems($this->session_obj_id);
+            $assigned_ref_ids = $event_items->getItems();
 
-        $already_assigned_ref_ids = [];
-        foreach ($assigned_ref_ids as $ref_id) {
-            $node = $this->tree->getNodeData((int) $ref_id);
-            if ($node) {
-                $node['active'] = true;
-                $materials[] = $node;
-                $already_assigned_ref_ids[] = $ref_id;
+            $already_assigned_ref_ids = [];
+            foreach ($assigned_ref_ids as $ref_id) {
+                $node = $this->tree->getNodeData((int) $ref_id);
+                if ($node) {
+                    $node['active'] = true;
+                    $materials[] = $node;
+                    $already_assigned_ref_ids[] = $ref_id;
+                }
             }
+
+            $parent_node = $this->tree->getNodeData($this->parent_ref_id);
+            if ($parent_node) {
+                foreach ($this->tree->getSubTree($parent_node) as $node) {
+                    if (in_array($node['ref_id'], $already_assigned_ref_ids)) {
+                        continue;
+                    }
+
+                    if ($node['child'] == $this->parent_ref_id ||
+                        $this->obj_definition->isSideBlock($node['type']) ||
+                        in_array($node['type'], ['sess', 'obgr', 'rolf'])) {
+                        continue;
+                    }
+
+                    $node['active'] = false;
+                    $materials[] = $node;
+                }
+            }
+            $this->cached_data = $materials;
         }
 
-        $parent_node = $this->tree->getNodeData($this->parent_ref_id);
-        if ($parent_node) {
-            foreach ($this->tree->getSubTree($parent_node) as $node) {
-                if (in_array($node['ref_id'], $already_assigned_ref_ids)) {
-                    continue;
-                }
-
-                if ($node['child'] == $this->parent_ref_id ||
-                    $this->obj_definition->isSideBlock($node['type']) ||
-                    in_array($node['type'], ['sess', 'obgr', 'rolf'])) {
-                    continue;
-                }
-
-                $node['active'] = false;
-                $materials[] = $node;
-            }
-        }
-
+        $data = $this->cached_data;
         if (is_array($filter_data)) {
-            $materials = $this->filterData($materials, $filter_data);
+            $data = $this->filterData($data, $filter_data);
         }
 
-        return $materials;
+        return $data;
     }
 
     protected function filterData(array $data, array $filter): array
