@@ -112,7 +112,7 @@ class Builder implements BuilderInterface
             }
 
             if ($has_gap) {
-                yield $this->ui_factory->standardLink("...", '')->withDisabled(true);
+                yield $this->ui_factory->disabledLink("...");
                 $has_gap = false;
             }
 
@@ -121,16 +121,18 @@ class Builder implements BuilderInterface
             $title = $this->object_properties_wrapper->buildTitle($ref_id, $obj_id, $type);
             $clickable = $this->access_wrapper->isClickable($ref_id);
 
-            $link = $this->ui_factory->standardLink(
-                $title,
-                $clickable ? $this->object_properties_wrapper->buildLink($ref_id, $type) : ''
-            );
-
-            yield $clickable ? $link : $link->withDisabled(true);
+            if ($clickable) {
+                yield $this->ui_factory->standardLink(
+                    $title,
+                    $this->object_properties_wrapper->buildLink($ref_id, $type)
+                );
+            } else {
+                yield $this->ui_factory->disabledLink($title);
+            }
         }
 
         if ($has_gap) {
-            yield $this->ui_factory->standardLink("...", '')->withDisabled(true);
+            yield $this->ui_factory->disabledLink("...");
         }
     }
 
