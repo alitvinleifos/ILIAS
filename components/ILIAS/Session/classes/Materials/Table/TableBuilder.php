@@ -14,6 +14,8 @@ use ilCtrl;
 use ILIAS\Data\URI;
 use ilUIService;
 use ILIAS\UI\Component\Input\Container\Filter\Standard as FilterComponent;
+use ILIAS\UI\Component\Input\Field\Select;
+use ILIAS\Refinery\Factory as RefineryFactory;
 
 class TableBuilder
 {
@@ -22,26 +24,53 @@ class TableBuilder
     public const string COL_PATH = 'path';
     public const string COL_ACTIVE = 'active';
 
+    public const string TABLE_ID = 'sess_materials_table';
+    public const string PARAM_NAMESPACE = 'sess_mat';
+    public const string PARAM_IDS = 'ref_ids';
+    public const string PARAM_CMD = 'cmd';
+
     public const string ACTION_ASSIGN = 'saveMaterials';
     public const string ACTION_UNASSIGN = 'removeMaterials';
 
     public function __construct(
         protected DataRetrieval $data_retrieval,
-        protected ilLanguage $lng,
         protected UIFactory $ui_factory,
+        protected ilLanguage $lng,
         protected HTTP $http,
         protected ilCtrl $ctrl,
-        protected int $container_ref_id,
         protected string $title,
-        protected string $description,
-        protected ilUIService $ui_service
+        protected ilUIService $ui_service,
+        protected RefineryFactory $refinery
     ) {
     }
+
 
     public function get(): DataTable
     {
         [$url_builder, $id_token, $cmd_token] = $this->getTableActionURLBuilder();
 
+        $columns = $this->initColumns();
+        $actions = $this->initActions($url_builder, $id_token, $cmd_token);
+        $filter_data = $this->getEffectiveFilterData();
+
+        return $this->ui_factory->table()->data(
+            $this->data_retrieval,
+            $this->title,
+            $columns
+        )
+            ->withActions($actions)
+            ->withRequest($this->http->request())
+            ->withFilter($filter_data)
+            ->withId(self::TABLE_ID);
+    }
+
+    public static function getNamespacedParameter(string $param): string
+    {
+        return self::PARAM_NAMESPACE . '_' . $param;
+    }
+
+    protected function initColumns(): array
+    {
         $columns = [];
 
         $columns[self::COL_TYPE] = $this->ui_factory->table()->column()->statusIcon(
@@ -65,6 +94,11 @@ class TableBuilder
             $icon_not_ok
         )->withIsSortable(true);
 
+        return $columns;
+    }
+
+    protected function initActions(URLBuilder $url_builder, URLBuilderToken $id_token, URLBuilderToken $cmd_token): array
+    {
         $actions = [];
 
         $actions[self::ACTION_ASSIGN] = $this->ui_factory->table()->action()->standard(
@@ -79,27 +113,41 @@ class TableBuilder
             $id_token
         );
 
-        $filter = $this->getFilterComponent();
+        return $actions;
+    }
 
-        return $this->ui_factory->table()->data(
-            $this->data_retrieval,
-            $this->title,
-            $columns
-        )
-            ->withActions($actions)
-            ->withRequest($this->http->request())
-            ->withFilter($this->ui_service->filter()->getData($filter))
-            ->withId('sess_materials_table');
+    protected function getEffectiveFilterData(): array
+    {
+        $filter = $this->getFilterComponent();
+        $filter_data = $this->ui_service->filter()->getData($filter);
+
+        if ($filter_data === null) {
+            $filter_data = [];
+            foreach ($filter->getInputs() as $k => $i) {
+                $val = $i->getValue();
+                if (($val === null || $val === '') && $i instanceof Select) {
+                    $options = $i->getOptions();
+                    $val = key($options);
+                }
+                $filter_data[$k] = $val;
+            }
+        }
+
+        return $filter_data;
     }
 
     public function getFilterComponent(): FilterComponent
     {
+        $types = $this->data_retrieval->getAvailableTypes();
+
+        $pass_through = $this->refinery->custom()->constraint(static fn($v) => true, '');
+
         $filter_inputs = [
             'title' => $this->ui_factory->input()->field()->text($this->lng->txt('title')),
             'type' => $this->ui_factory->input()->field()->select(
                 $this->lng->txt('type'),
-                $this->data_retrieval->getAvailableTypes()
-            )->withRequired(true),
+                $types
+            )->withValue('all')->withRequired(true, $pass_through),
             'status' => $this->ui_factory->input()->field()->select(
                 $this->lng->txt('assigned'),
                 [
@@ -107,7 +155,7 @@ class TableBuilder
                     'notassigned' => $this->lng->txt("sess_filter_not_assigned"),
                     'assigned' => $this->lng->txt("assigned")
                 ]
-            )->withRequired(true)
+            )->withValue('all')->withRequired(true, $pass_through)
         ];
 
         return $this->ui_service->filter()->standard(
@@ -128,6 +176,6 @@ class TableBuilder
         );
         $url_builder = new URLBuilder(new URI($link));
 
-        return $url_builder->acquireParameters(['sess_mats'], 'ref_ids', 'cmd');
+        return $url_builder->acquireParameters([self::PARAM_NAMESPACE], self::PARAM_IDS, self::PARAM_CMD);
     }
 }
