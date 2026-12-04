@@ -120,20 +120,7 @@ class TableBuilder
     {
         $filter = $this->getFilterComponent();
         $filter_data = $this->ui_service->filter()->getData($filter);
-
-        if ($filter_data === null) {
-            $filter_data = [];
-            foreach ($filter->getInputs() as $k => $i) {
-                $val = $i->getValue();
-                if (($val === null || $val === '') && $i instanceof Select) {
-                    $options = $i->getOptions();
-                    $val = key($options);
-                }
-                $filter_data[$k] = $val;
-            }
-        }
-
-        return $filter_data;
+        return $filter_data ?? [];
     }
 
     public function getFilterComponent(): FilterComponent
