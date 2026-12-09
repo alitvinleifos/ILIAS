@@ -93,7 +93,13 @@ class Builder implements BuilderInterface
     public function getAsString(): string
     {
         $titles = [];
+        foreach ($this->lead_crumbs as $link) {
+            $titles[] = $link->getLabel();
+        }
         foreach ($this->yieldPathElements() as $link) {
+            $titles[] = $link->getLabel();
+        }
+        foreach ($this->trail_crumbs as $link) {
             $titles[] = $link->getLabel();
         }
 
