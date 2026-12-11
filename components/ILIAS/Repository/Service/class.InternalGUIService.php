@@ -95,14 +95,16 @@ class InternalGUIService
     public function breadcrumbs(): BreadcrumbsFactory
     {
         return new BreadcrumbsFactory(
-            $this->domain_service->repositoryTree(),
-            $this->domain_service->access(),
-            $this->domain_service->lng(),
-            $this->domain_service->objectDefinition(),
-            $this->ctrl(),
-            $this->domain_service->staticUrl(),
-            $this->ui()->factory(),
-            $this->DIC[DataFactory::class]
+            new Breadcrumbs\TreeWrapper($this->domain_service->repositoryTree()),
+            new Breadcrumbs\UIFactoryWrapper($this->ui()->factory()),
+            new Breadcrumbs\ObjectPropertiesWrapper(
+                $this->domain_service->lng(),
+                $this->domain_service->objectDefinition(),
+                $this->ctrl(),
+                $this->domain_service->staticUrl(),
+                $this->DIC[DataFactory::class]
+            ),
+            new Breadcrumbs\AccessWrapper($this->domain_service->access())
         );
     }
 }
