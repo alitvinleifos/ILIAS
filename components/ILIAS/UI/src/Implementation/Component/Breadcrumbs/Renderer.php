@@ -38,15 +38,10 @@ class Renderer extends AbstractComponentRenderer
         $tpl = $this->getTemplate("tpl.breadcrumbs.html", true, true);
 
         $tpl->setVariable("ARIA_LABEL", $this->txt('breadcrumbs_aria_label'));
-        $add_separator = false;
-        foreach (array_reverse($component->getItems()) as $key => $crumb) {
-            if ($add_separator) {
-                $tpl->touchBlock("separator");
-            }
+        foreach ($component->getItems() as $crumb) {
             $tpl->setCurrentBlock("crumbs");
             $tpl->setVariable("CRUMB", $default_renderer->render($crumb));
             $tpl->parseCurrentBlock();
-            $add_separator = true;
         }
         return $tpl->get();
     }

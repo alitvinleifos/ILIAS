@@ -101,9 +101,9 @@ class LSLocatorBuilderTest extends ILIAS_UI_TestBase
         $this->assertInstanceOf(Breadcrumbs::class, $out);
 
         $expected = $this->stripHTML(
-            '<nav aria-label="breadcrumbs_aria_label" class="breadcrumb-wrapper"> ' .
-            '	<div class="breadcrumb" dir="rtl"> ' .
-            '		<span class="breadcrumb-crumb" dir="ltr"> ' .
+            '<nav aria-label="breadcrumbs_aria_label" class="breadcrumb_wrapper"> ' .
+            '	<div class="breadcrumb"> ' .
+            '		<span class="crumb"> ' .
             '			<a href="https://ilias.de/somepath?lsocmd=cmd&lsov=1">item 1</a>' .
             '		</span> ' .
             '	</div>' .
