@@ -10,13 +10,12 @@ use ILIAS\Data\Order;
 use Generator;
 use ILIAS\UI\Component\Table\DataRetrieval as BaseDataRetrieval;
 use ILIAS\UI\Factory as UIFactory;
+use ILIAS\Repository\ExternalGUIService as RepositoryGUIService;
 use ilLanguage;
 use ilTree;
 use ilObjectDefinition;
 use ilArrayUtil;
 use ilEventItems;
-use ilUtil;
-use ilLink;
 
 class DataRetrieval implements BaseDataRetrieval
 {
@@ -27,6 +26,7 @@ class DataRetrieval implements BaseDataRetrieval
         protected ilLanguage $lng,
         protected ilTree $tree,
         protected ilObjectDefinition $obj_definition,
+        protected RepositoryGUIService $repo_gui,
         protected int $session_obj_id,
         protected int $parent_ref_id,
         protected int $container_ref_id
@@ -70,15 +70,11 @@ class DataRetrieval implements BaseDataRetrieval
 
             $row_data[TableBuilder::COL_TITLE] = (string) $datum['title'];
 
-            $crumbs = [];
-            $path = $this->tree->getPathFull($ref_id, $this->container_ref_id);
-            foreach ($path as $p) {
-                $crumbs[] = $this->ui_factory->link()->standard(
-                    (string) $p['title'],
-                    ilLink::_getLink((int) $p['ref_id'], (string) $p['type'])
-                );
-            }
-            $row_data[TableBuilder::COL_PATH] = $this->ui_factory->breadcrumbs($crumbs);
+            $row_data[TableBuilder::COL_PATH] = $this->repo_gui->breadcrumbs()
+                ->buildBreadcrumbs($this->container_ref_id, $ref_id)
+                ->withStartIncluded(true)
+                ->withEndIncluded(true)
+                ->get();
 
             $row_data[TableBuilder::COL_ACTIVE] = $is_active;
 

@@ -33,6 +33,7 @@ use ILIAS\Session\Materials\Table\TableBuilder as MaterialsTableBuilder;
 * @ingroup components\ILIASSession
 */
 use ILIAS\UI\Component\Input\Container\Filter\Standard as FilterComponent;
+use ILIAS\Repository\ExternalGUIService;
 
 class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
 {
@@ -43,6 +44,7 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
     protected \ILIAS\Refinery\Factory $refinery;
     protected ilUIService $ui_service;
     protected \ILIAS\HTTP\GlobalHttpState $http;
+    protected ExternalGUIService $repo_gui;
 
     public ilLanguage $lng;
     public ilCtrl $ctrl;
@@ -96,6 +98,7 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
         $this->refinery = $DIC->refinery();
         $this->ui_service = $DIC->uiService();
         $this->http = $DIC->http();
+        $this->repo_gui = $DIC->repository()->gui();
 
         $this->type = "sess";
         parent::__construct($a_data, $a_id, $a_call_by_reference, $a_prepare_output);
@@ -1123,6 +1126,7 @@ class ilObjSessionGUI extends ilObjectGUI implements ilDesktopItemHandling
             $this->lng,
             $this->tree,
             $this->objDefinition,
+            $this->repo_gui,
             $this->object->getId(),
             $parent_ref_id,
             $this->getContainerRefId()
