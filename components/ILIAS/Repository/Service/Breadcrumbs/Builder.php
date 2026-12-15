@@ -109,7 +109,7 @@ class Builder implements BuilderInterface
     protected function yieldPathElements(): \Generator
     {
         $path = $this->getPathIds();
-        $has_gap = !$this->isStartIncluded() && count($path) > 0;
+        $has_gap = false;
 
         foreach ($path as $ref_id) {
             if (!$this->access_wrapper->isVisible($ref_id)) {

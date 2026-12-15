@@ -1,4 +1,5 @@
 <?php
+
 /**
  * This file is part of ILIAS, a powerful learning management system
  * published by ILIAS open source e-Learning e.V.
@@ -227,9 +228,9 @@ class BuilderTest extends TestCase
     public static function inclusionPathProvider(): array
     {
         return [
-            'Leading gap with start excluded' => [[1, 2, 3], '... > T2 > T3', false],
-            'Multiple skipped nodes with gaps' => [[1, 2, 3, 4], '... > T2 > T3 > T4', false],
-            'Start excluded, start visible, end excluded, middle visible' => [[1, 2, 3], '... > T2', false, false],
+            'Leading gap with start excluded' => [[1, 2, 3], 'T2 > T3', false],
+            'Multiple skipped nodes with gaps' => [[1, 2, 3, 4], 'T2 > T3 > T4', false],
+            'Start excluded, start visible, end excluded, middle visible' => [[1, 2, 3], 'T2', false, false],
             'With leading and trailing links' => [
                 [1], 'Lead > T1 > Trail', true, true,
                 [['label' => 'Lead']], [['label' => 'Trail']]
@@ -239,8 +240,8 @@ class BuilderTest extends TestCase
                 [['label' => 'L1'], ['label' => 'L2']],
                 [['label' => 'R1'], ['label' => 'R2']]
             ],
-            'Leading/Trailing with gap and exclusion' => [
-                [1, 2, 3], 'Lead > ... > T2 > T3 > Trail', false, true,
+            'Leading/Trailing without gap and exclusion' => [
+                [1, 2, 3], 'Lead > T2 > T3 > Trail', false, true,
                 [['label' => 'Lead']], [['label' => 'Trail']]
             ]
         ];
@@ -433,13 +434,13 @@ class BuilderTest extends TestCase
                     ['label' => 'R2', 'action' => 'r2']
                 ]
             ],
-            'Leading and trailing links with gap and exclusion' => [
+            'Leading and trailing links without gap and exclusion' => [
                 [1, 2, 3],
-                [1 => true, 2 => false, 3 => true],
+                [1 => true, 2 => true, 3 => true],
                 [1 => true, 2 => true, 3 => true],
                 [
                     ['label' => 'Lead', 'action' => 'lead'],
-                    ['label' => '...', 'disabled' => true],
+                    ['label' => 'T2', 'action' => 'link_2'],
                     ['label' => 'T3', 'action' => 'link_3'],
                     ['label' => 'Trail', 'action' => 'trail'],
                 ],
